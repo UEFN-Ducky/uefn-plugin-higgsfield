@@ -132,6 +132,9 @@ class FakeApi:
     def register_secret_test(self, key, fn):
         self.secret_test = (key, fn)
 
+    def register_media_generator(self, kind, fn, describe=None):
+        self.media = getattr(self, "media", {}) | {kind: (fn, describe or {})}
+
     def register_automation_node(self, node_type, handler):
         self.nodes[node_type] = handler
 
@@ -297,6 +300,24 @@ def test_tools_gate_then_run(api, fake, tmp_path) -> None:
     assert char["status"] == "completed" and char["use_as"]["custom_reference_id"] == "ref1"
     landed = json.loads(api.tools["higgsfield_import_to_uefn"](path=res["downloaded"][0]))
     assert landed["destination_path"] == "Higgsfield"
+
+
+def test_media_generator_video(api, fake, tmp_path, monkeypatch) -> None:
+    gen, desc = api.media["video"]
+    assert desc == {"label": "Higgsfield", "secret_key": h.SECRET_KEY}
+    with pytest.raises(RuntimeError, match="CREDIT GATE"):
+        gen("a duck")
+    out = gen("a duck", confirm_spend=True, duration=7)
+    assert out["mime"] == "video/mp4" and out["path"].endswith("video.mp4")
+    assert fake.submitted[-1][0] == h.DEFAULT_MODELS["text-to-video"]
+    pic = tmp_path / "shot.png"
+    pic.write_bytes(PNG)
+    gen("push in", image=str(pic), confirm_spend=True)
+    assert fake.submitted[-1][0] == h.DEFAULT_MODELS["image-to-video"]
+    monkeypatch.delattr(FakeApi, "register_media_generator")  # an older host has no such method
+    old = FakeApi(tmp_path)
+    register(old)
+    assert not hasattr(old, "media")
 
 
 # --------------------------------------------------------------------------- nodes

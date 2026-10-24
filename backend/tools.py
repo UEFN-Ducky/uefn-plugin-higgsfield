@@ -422,4 +422,23 @@ def register_tools(api: Any) -> None:
         except Exception as exc:  # noqa: BLE001 — the listener being offline is this tool's answer
             return f"Error importing to UEFN: {exc}. Is UEFN open with the Ducky listener online?"
 
+    # ------------------------------------------------------------------ host media generator
+
+    def generate_video(prompt: str, **options: Any) -> dict[str, Any]:
+        """Chat/Media Kit entry: image= animates it, else text to video. Spend needs confirm_spend=True."""
+        common = {k: options[k] for k in ("model", "duration", "aspect_ratio", "resolution", "confirm_spend") if k in options}
+        image = str(options.get("image") or "").strip()
+        raw = (higgsfield_image_to_video(image=image, prompt=prompt, **common) if image
+               else higgsfield_text_to_video(prompt=prompt, **common))
+        if raw.startswith("Error"):
+            raise RuntimeError(raw)
+        files = [p for p in json.loads(raw).get("downloaded") or [] if str(p).lower().endswith(".mp4")]
+        if not files:
+            raise RuntimeError("Higgsfield returned no video file")
+        return {"path": files[0], "mime": "video/mp4"}
+
+    # hasattr: hosts older than register_media_generator just skip it
+    if hasattr(api, "register_media_generator"):
+        api.register_media_generator("video", generate_video, {"label": "Higgsfield", "secret_key": h.SECRET_KEY})
+
     api.log("higgsfield tools registered")
