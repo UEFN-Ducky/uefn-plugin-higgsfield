@@ -74,7 +74,10 @@ class HiggsfieldError(Exception):
 
 def _saved_credentials() -> str:
     try:
-        from backend.agent.secrets import get_key
+        try:
+            from backend.plugin_api import get_key
+        except ImportError:  # app older than backend.plugin_api
+            from backend.agent.secrets import get_key
     except ImportError:
         return ""
     return (get_key(SECRET_KEY) or "").strip()
@@ -98,7 +101,10 @@ def auth_header(raw: str) -> dict[str, str]:
 
 def plugin_prefs() -> dict[str, Any]:
     try:
-        from frontend.ui_web.plugin_host_api import prefs_plugin_get
+        try:
+            from backend.plugin_api import prefs_plugin_get
+        except ImportError:  # app older than backend.plugin_api
+            from frontend.ui_web.plugin_host_api import prefs_plugin_get
 
         prefs = prefs_plugin_get(PLUGIN_ID) or {}
     except Exception:  # noqa: BLE001 — prefs are best-effort
